@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Clawd 陪伴助手</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>Clawd 陪伴助手</h1>
+          <p>DSH Agent Companion · 你的 Agent 在忙什么，它都知道</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="conn connecting" id="connBadge"><i class="dot"></i><span id="connText">连接中</span></span>
+        <button type="button" class="chip" id="miniBtn" title="只收起当前网页，变成页内可拖动小窗；关掉网页后也会消失" aria-label="进入网页小窗模式">🪟 网页小窗</button>
+        <button type="button" class="chip" id="desktopMiniBtn" title="打开或关闭独立的 Windows 桌面悬浮小窗；关闭网页后仍然留在桌面" aria-pressed="false">🖥 桌面小窗：检测中</button>
+        <button type="button" class="chip" id="themeBtn" title="切换白天 / 夜晚" aria-label="切换白天或夜晚主题">🌙</button>
+        <button type="button" class="chip reminder on" id="remindBtn" title="完成或需要确认时响铃提醒" aria-pressed="true">🔔 提醒</button>
+        <button type="button" class="chip reminder" id="repeatRemindBtn" title="开启后，仍未处理的审批或未读结果会按间隔再次轻响，最多再响 3 次" aria-pressed="false">🔁 重复提醒：关</button>
+        <select class="chip chip-select" id="repeatInterval" title="重复提醒的间隔" aria-label="重复提醒间隔" disabled>
+          <option value="1">1 分钟</option>
+          <option value="5" selected>5 分钟</option>
+          <option value="10">10 分钟</option>
+          <option value="15">15 分钟</option>
+        </select>
+        <button type="button" class="chip" id="pauseDoneBtn" title="开启后，小游戏在 Agent 完成时也会暂停；等你确认和出错始终暂停" aria-pressed="false">🎮 完成暂停：关</button>
+      </div>
+    </header>
+
+    <nav class="page-nav" id="pageNav" aria-label="页面切换">
+      <button type="button" class="page-tab selected" id="workbenchTab" data-page-tab="workbench" aria-pressed="true">🖥 工作台</button>
+      <button type="button" class="page-tab" id="xiaowoNavTab" data-page-tab="xiaowo" aria-pressed="false">🏠 Clawd 小窝</button>
+    </nav>
+
+    <section class="stage" id="stage" aria-label="Clawd 的工作房间">
+      <div class="window" aria-hidden="true">
+        <div class="sky">
+          <span class="sun"></span>
+          <span class="moon"></span>
+          <span class="cloud c1"></span>
+          <span class="cloud c2"></span>
+          <span class="star s1"></span>
+          <span class="star s2"></span>
+          <span class="star s3"></span>
+          <span class="hill"></span>
+        </div>
+      </div>
+
+      <div class="plant" aria-hidden="true"></div>
+      <div class="floor" aria-hidden="true"></div>
+      <div class="rug" aria-hidden="true"></div>
+      <span class="stage-accessory" id="stageAccessory" hidden aria-hidden="true"></span>
+
+      <div class="state-pill tone-idle" id="statePill">
+        <i class="pill-dot"></i>
+        <span class="pill-icon" id="pillIcon">💻</span>
+        <span id="pillText">连接中</span>
+      </div>
+
+      <div class="clawd" id="clawd" role="img" tabindex="0" title="按住 Clawd 拖动；双击或按 Home 归位；方向键可微调" aria-label="Clawd，可拖动；正在显示工作状态">
+        <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+        <img id="clawdImg" src="images/gif/hello.gif" alt="Clawd" draggable="false">
+        <span class="clawd-shadow" aria-hidden="true"></span>
+      </div>
+
+      <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+    </section>
+
+    <div class="page-section" id="workbenchPage" data-page="workbench">
+    <section class="card" id="statusCard">
+      <div class="status-row">
+        <div class="status-main">
+          <span class="status-icon" id="statusIcon" aria-hidden="true">💻</span>
+          <div class="status-text">
+            <h2 id="statusTitle">等待连接…</h2>
+            <p id="statusDetail">正在连接 DSH 状态桥接…</p>
+          </div>
+        </div>
+        <div class="elapsed" id="elapsed" title="本次任务用时">—</div>
+      </div>
+
+      <div class="progress idle" id="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+      <div class="session-line">
+        <span class="label">当前会话</span>
+        <span class="session-title" id="sessionTitle">—</span>
+      </div>
+      <div class="meta-line">
+        <span id="completedInfo">已完成 0 次</span>
+        <span id="lastDoneInfo">上次完成：—</span>
+      </div>
+    </section>
+
+    <section class="agents" id="agentsSection" aria-labelledby="agentsTitle">
+      <div class="agents-head">
+        <div class="agents-heading">
+          <strong id="agentsTitle">Agent 团队</strong>
+          <span class="agents-summary" id="agentsSummary" role="status">0 个</span>
+        </div>
+        <button type="button" class="mini-btn agents-follow" id="followAutoBtn" aria-pressed="true" title="取消固定，按重要程度自动跟随 Agent">🧭 自动跟随</button>
+      </div>
+      <div class="source-tabs" id="sourceTabs" role="group" aria-label="按软件展开或收起 Agent"></div>
+      <p class="agents-hint">点开一个软件，才显示它的项目和任务；再点一次收起。其他软件的审批和未读提醒会留在入口上。</p>
+      <div class="agents-list" id="agentsList"></div>
+      <div class="agents-history-row">
+        <button type="button" class="mini-btn ghost" id="historyToggle" hidden>展开全部历史</button>
+      </div>
+    </section>
+    </div>
+
+    <div class="page-section" id="xiaowoPage" data-page="xiaowo" hidden>
+    <div class="xiaowo-intro">
+      <h2>🏠 Clawd 小窝</h2>
+      <p>这里放 Clawd 的外观、小游戏和收藏；工作台只负责看 Agent。</p>
+    </div>
+    <section class="manual" id="manualPanel">
+      <div class="manual-head">
+        <div class="manual-title">
+          <strong>手动状态</strong>
+          <span class="manual-badge" id="manualBadge" hidden>手动中</span>
+          <span class="manual-note" id="manualNote">点一下立刻切换</span>
+        </div>
+        <div class="manual-actions">
+          <button type="button" class="mini-btn" id="collectionBtn" title="小游戏金币、徽章和 Clawd 小窝装饰">🎒 收藏</button>
+          <button type="button" class="mini-btn" id="gameBtn" title="AI 工作时摸一会儿鱼">🎮 摸鱼小游戏</button>
+          <button type="button" class="mini-btn" id="workshopBtn" title="新增或编辑自定义状态">🎨 自定义状态</button>
+          <button type="button" class="mini-btn ghost" id="restoreBtn" hidden title="回到 DSH 实时状态">↩ 恢复自动</button>
+        </div>
+      </div>
+      <p class="manual-desc" id="manualDesc">
+        手动选择会暂时盖过 DSH 实时状态；点「恢复自动」就交还给 DSH。
+      </p>
+      <div class="manual-buttons" id="manualButtons">
+        <button type="button" data-manual="idle">🌙 待机</button>
+        <button type="button" data-manual="thinking">🤔 思考</button>
+        <button type="button" data-manual="tool">🛠️ 干活</button>
+        <button type="button" data-manual="approval">✋ 等你确认</button>
+        <button type="button" data-manual="done">✅ 完成</button>
+        <button type="button" data-manual="error">⚠️ 出错</button>
+      </div>
+      <div class="custom-buttons" id="customButtons"></div>
+    </section>
+    </div>
+
+    <div class="modal-backdrop" id="gameModal" hidden>
+      <div class="modal game-modal" role="dialog" aria-modal="true" aria-labelledby="gameTitle">
+        <div class="modal-head">
+          <h3 id="gameTitle">摸鱼小游戏</h3>
+          <button type="button" class="modal-close" id="gameClose" aria-label="关闭游戏">✕</button>
+        </div>
+        <div class="game-tabs" id="gameTabs" role="tablist" aria-label="小游戏与收藏">
+          <button type="button" class="game-tab selected" id="tabCatch" data-game-tab="catch" role="tab" aria-selected="true">☕ 接接乐</button>
+          <button type="button" class="game-tab" id="tabWhack" data-game-tab="whack" role="tab" aria-selected="false">🔨 打地鼠</button>
+          <button type="button" class="game-tab" id="tabMemory" data-game-tab="memory" role="tab" aria-selected="false">🧠 翻牌配对</button>
+          <button type="button" class="game-tab" id="tabCollection" data-game-tab="collection" role="tab" aria-selected="false">🎒 小窝收藏</button>
+        </div>
+        <div class="game-mount" id="gameMount"></div>
+        <div class="collection-mount" id="collectionMount" hidden></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="workshopModal" hidden>
+      <div class="modal workshop-modal" role="dialog" aria-modal="true" aria-labelledby="workshopTitle">
+        <div class="modal-head">
+          <h3 id="workshopTitle">状态工坊</h3>
+          <button type="button" class="modal-close" id="workshopClose" aria-label="关闭状态工坊">✕</button>
+        </div>
+        <div class="workshop-body">
+          <form id="customForm">
+            <label class="field-label">名字
+              <input type="text" id="customName" maxlength="24" placeholder="比如：吃饭" required>
+            </label>
+            <div class="form-row">
+              <label class="field-label">图标
+                <input type="text" id="customIcon" maxlength="4" value="✨">
+              </label>
+              <label class="field-label">颜色
+                <input type="color" id="customColor" value="#ff8256">
+              </label>
+            </div>
+            <label class="field-label">动图
+              <select id="customGif"></select>
+            </label>
+            <div class="preview-row"><img id="customPreview" alt="GIF 预览"></div>
+            <label class="field-label">台词
+              <input type="text" id="customLine" maxlength="80" placeholder="比如：干饭时间到！">
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="customAlert">
+              切换到这个状态时响铃提醒
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="mini-btn primary" id="customSave">保存状态</button>
+              <button type="button" class="mini-btn ghost" id="customCancel" hidden>取消编辑</button>
+            </div>
+          </form>
+          <div class="custom-list" id="customList"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="credits">
+      <p>
+        动图素材来自 <a href="https://github.com/alwinecor/clawd-stickers" target="_blank" rel="noreferrer">alwinecor/clawd-stickers</a>
+        （Dev Life · 克码人生），按 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>
+        使用，仅作非商业展示，GIF 未作修改。
+      </p>
+      <p>Clawd 角色归 Anthropic 所有；本页是非官方粉丝作品，与 Anthropic 无关联。页面代码与本页改编内容同以 CC BY-NC-SA 4.0 分享。</p>
+    </footer>
+  </main>
+
+  <aside class="web-mini" id="webMini" hidden aria-label="Clawd 网页小窗">
+    <div class="web-mini-card" id="webMiniCard">
+      <div class="web-mini-head">
+        <div class="web-mini-grip" id="webMiniGrip" role="button" tabindex="0" title="按住拖动小窗；方向键可微调" aria-label="拖动小窗">⋮⋮</div>
+        <div class="web-mini-heading">
+          <strong>Clawd 小窗</strong>
+          <span id="webMiniModeLabel">小窗模式</span>
+        </div>
+        <button type="button" class="web-mini-btn" id="webMiniPin" aria-pressed="false" title="在当前网页内保持最上层；不是跨软件的系统级置顶">📌 置顶：关</button>
+        <button type="button" class="web-mini-btn" id="webMiniExpand" title="回到完整网页">🌐 网页</button>
+        <button type="button" class="web-mini-btn" id="webMiniCollapse" title="收起成小徽章" aria-label="收起成小徽章">–</button>
+      </div>
+      <div class="web-mini-body">
+        <div class="web-mini-stage">
+          <img id="webMiniGif" src="images/gif/hello.gif" alt="Clawd" draggable="false">
+          <span class="web-mini-manual" id="webMiniManual" hidden>手动外观</span>
+        </div>
+        <div class="web-mini-info">
+          <div class="web-mini-state"><span id="webMiniStateIcon">🌙</span><span id="webMiniStateTitle">待机中</span></div>
+          <div class="web-mini-detail" id="webMiniDetail">需要我的时候叫我一声～</div>
+          <div class="web-mini-agent" id="webMiniAgent">当前：—</div>
+          <div class="web-mini-counts" id="webMiniCounts">正在读取 Agent…</div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="web-mini-badge" id="webMiniBadge" hidden title="点开小窗；按住可拖动" aria-label="展开 Clawd 小窗">
+      <img id="webMiniBadgeGif" src="images/gif/hello.gif" alt="Clawd" draggable="false">
+      <span class="web-mini-badge-text">
+        <span id="webMiniBadgeTitle">待机中</span>
+        <small id="webMiniBadgeSub">Clawd 小窗</small>
+      </span>
+      <span class="web-mini-badge-alert" id="webMiniBadgeAlert" hidden></span>
+    </button>
+  </aside>
+
+  <script src="js/gif-durations.js"></script>
+  <script src="js/agent-core.js"></script>
+  <script src="js/reward-core.js"></script>
+  <script src="js/memory-core.js"></script>
+  <script src="js/whack-core.js"></script>
+  <script src="js/game-core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

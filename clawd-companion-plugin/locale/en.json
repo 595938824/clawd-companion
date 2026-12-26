@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Clawd companion",
+    "description": "A draggable Clawd companion in the bottom-right of DSH: a multi-Agent card list with independent per-Session state, auto-follow or click-to-pin main view, and manual/custom states that only change Clawd’s appearance. Includes native queued messages to DSH Sessions via Session.prompt, a read-only Agent team board tool, three mini-games (catch, whack-a-mole and memory pairs), badges and a cosmetic-only local collection. State comes from DSH client hooks; everything is local, with no network requests, no DSH log reads and no terminal key injection. Unofficial fan project; Clawd artwork is from alwinecor/clawd-stickers under CC BY-NC-SA 4.0 and is non-commercial."
+  }
+}

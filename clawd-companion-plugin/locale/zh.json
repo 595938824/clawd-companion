@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Clawd 陪伴助手",
+    "description": "在 DSH 界面右下角显示可拖动的 Clawd 小挂件：多 Agent 卡片独立记录状态，自动跟随或点卡片固定主画面，不把完成误当成审批；手动/自定义状态只改变 Clawd 外观。支持用原生 Session.prompt 队列给 DSH 会话发消息、只读的 Agent 团队看板工具、接接乐 / 打地鼠 / 翻牌配对三款小游戏、徽章和仅用于外观的小窝收藏。状态来自 DSH 客户端 Hook，全部本地处理；不联网，不读取 DSH 日志，不向终端注入按键。非官方同人作品；Clawd 动图来自 alwinecor/clawd-stickers，CC BY-NC-SA 4.0，不得商用。"
+  }
+}

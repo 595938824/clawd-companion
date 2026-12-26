@@ -1,0 +1,17 @@
+# Local runtime state (PID discovery for the bridge and desktop mini)
+clawd-companion/tools/.runtime/
+*.pid
+*.log
+
+# Build / dependency caches
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Local archives and editor settings
+*.zip
+.vscode/
+.idea/
