@@ -2,6 +2,8 @@
 
 先把整个项目完整下载或 `git clone`（GitHub 的 Download ZIP 也可以），**不要只下载一个文件**。解压后找到其中的 `clawd-companion`（网页版与本地桥接）和 `clawd-companion-plugin`（DSH 插件）两个文件夹。把下面两处尖括号里的路径换成你电脑上的真实路径，再把整段发给 DSH 助手。
 
+项目里的 `clawd-companion/guides/` 还附了三份上手资料：普通网页版使用提示词、本地 Agent 自动安装配置提示词和开始使用说明。普通网页聊天 AI 不能直接访问本机文件或启动服务，只能给出操作指导；本项目没有 npm 依赖，不需要运行 `npm install`。
+
 插件版本需要 `@local/clawd-companion` **1.5.0 或更新**。助手会负责安装插件、在后台启动本地只读桥接并打开网页，不需要你手动开黑窗。
 
 ```text

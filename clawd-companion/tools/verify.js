@@ -90,6 +90,12 @@ const patch = read(path.join(plugin, 'cordis.patch.yml'));
 check(patch.includes("name: '@local/clawd-companion'") && patch.includes('id: clawd-companion'), 'cordis.patch.yml 注册 id/name 正确');
 for (const source of ['build.mjs', 'client.template.js', 'style.css', 'smoke-test.cjs', 'host-team.test.mjs']) check(exists(path.join(pluginSrc, source)), '源码存在：' + source);
 check(exists(path.join(plugin, 'SETUP_PROMPT.md')) && exists(path.join(project, 'SETUP_PROMPT.md')), '分享安装提示词随页面与插件包交付');
+for (const guide of ['01_普通网页版使用与AI指导提示词.md', '02_本地Agent自动安装配置提示词.md', '03_开始使用说明.md']) {
+  check(exists(path.join(project, 'guides', guide)), '新用户上手资料存在：' + guide);
+}
+const guide2 = read(path.join(project, 'guides', '02_本地Agent自动安装配置提示词.md'));
+const guide1 = read(path.join(project, 'guides', '01_普通网页版使用与AI指导提示词.md'));
+check(guide2.includes('没有 npm 依赖') && guide2.includes('clawd_local_connection') && guide1.includes('不能直接打开你电脑上的项目'), '上手资料如实区分网页版 AI 与本地 Agent，并说明无需 npm install');
 const client = read(path.join(plugin, 'client.js'));
 check(client.startsWith("window.__ModuleLoader__.load({"), 'client.js 为 DSH 模块加载格式');
 check(client.includes("id: '@local/clawd-companion'"), 'client.js 注册包 id 正确');

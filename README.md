@@ -96,6 +96,7 @@ plugin-src/                 插件模板源码、样式与构建脚本
   build.mjs
   *.test.cjs / *.mjs
 SETUP_PROMPT.md             分享给别人时复制给 DSH 的安装 / 连接提示词
+clawd-companion/guides/     三份新用户上手资料：使用说明、网页版提示词、本地 Agent 配置提示词
 ```
 
 ## 常用构建与验证
