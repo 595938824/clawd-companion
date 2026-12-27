@@ -40,6 +40,7 @@
     body: document.body,
     connBadge: $('#connBadge'),
     connText: $('#connText'),
+    demoBanner: $('#demoBanner'),
     themeBtn: $('#themeBtn'),
     remindBtn: $('#remindBtn'),
     repeatRemindBtn: $('#repeatRemindBtn'),
@@ -51,6 +52,10 @@
     pageTabs: document.querySelectorAll('[data-page-tab]'),
     workbenchPage: $('#workbenchPage'),
     xiaowoPage: $('#xiaowoPage'),
+    collectionPage: $('#collectionPage'),
+    collectionPageMount: $('#collectionPageMount'),
+    collectionPlayBtn: $('#collectionPlayBtn'),
+    collectionWorkbenchBtn: $('#collectionWorkbenchBtn'),
     stage: $('#stage'),
     stageAccessory: $('#stageAccessory'),
     statePill: $('#statePill'),
@@ -71,6 +76,11 @@
     agentsSection: $('#agentsSection'),
     agentsSummary: $('#agentsSummary'),
     sourceTabs: $('#sourceTabs'),
+    agentSearch: $('#agentSearch'),
+    agentStatusFilter: $('#agentStatusFilter'),
+    agentSort: $('#agentSort'),
+    agentResultNote: $('#agentResultNote'),
+    clearAgentFilters: $('#clearAgentFilters'),
     agentsList: $('#agentsList'),
     historyToggle: $('#historyToggle'),
     followAutoBtn: $('#followAutoBtn'),
@@ -137,6 +147,11 @@
   }
 
   var BRIDGE = resolveBridgeBase();
+  var demoMode = false;
+  try {
+    demoMode = window.CLAWD_DEMO_MODE === true
+      || new URLSearchParams(window.location.search).get('demo') === '1';
+  } catch (_) { demoMode = window.CLAWD_DEMO_MODE === true; }
 
   /* ---------- settings ---------- */
   function loadSettings() {
@@ -279,6 +294,9 @@
   var activePage = 'workbench';
   var selectedSource = '';
   var historyExpanded = false;
+  var agentSearchQuery = '';
+  var agentStatusFilter = 'all';
+  var agentSortMode = 'priority';
   var miniState = loadMiniState();
   var miniDrag = null;
   var miniClickSuppressUntil = 0;
@@ -1109,12 +1127,57 @@
     return card;
   }
 
+  function matchesAgentFilters(agent) {
+    var attention = AgentCore.attentionOf(agent);
+    if (agentStatusFilter === 'approval' && agent.state !== 'approval') return false;
+    if (agentStatusFilter === 'working' && agent.state !== 'working') return false;
+    if (agentStatusFilter === 'error' && !(attention === 'unread-error' || agent.state === 'error')) return false;
+    if (agentStatusFilter === 'done' && !(agent.state === 'done' || (agent.result && agent.result.kind === 'done' && agent.state !== 'idle'))) return false;
+    if (agentStatusFilter === 'unread' && !agent.unreadResult) return false;
+    if (agentStatusFilter === 'idle' && (attention !== 'idle' || agent.state === 'error')) return false;
+    if (!agentSearchQuery) return true;
+    var haystack = [agent.title, agent.detail, agent.toolName, agent.cwd, AgentCore.sourceLabel(agent.source), AgentCore.stateLabel(agent.state)].join(' ').toLowerCase();
+    return haystack.indexOf(agentSearchQuery) >= 0;
+  }
+
+  function compareAgentCards(a, b) {
+    if (agentSortMode === 'recent') {
+      return (b.lastActivityAt - a.lastActivityAt) || String(a.title).localeCompare(String(b.title));
+    }
+    if (agentSortMode === 'title') {
+      return String(a.title).localeCompare(String(b.title), 'zh-Hans-CN');
+    }
+    if (a.id === pinnedAgentId && b.id !== pinnedAgentId) return -1;
+    if (b.id === pinnedAgentId && a.id !== pinnedAgentId) return 1;
+    if (a.id === currentAgentId && b.id !== currentAgentId) return -1;
+    if (b.id === currentAgentId && a.id !== currentAgentId) return 1;
+    return (AgentCore.rankAgent(a) - AgentCore.rankAgent(b))
+      || (b.lastActivityAt - a.lastActivityAt)
+      || String(a.id).localeCompare(String(b.id));
+  }
+
   function renderAgentCards() {
     dom.followAutoBtn.setAttribute('aria-pressed', pinnedAgentId ? 'false' : 'true');
     if (SOURCES.indexOf(selectedSource) < 0) selectedSource = '';
+    var hasFilter = !!agentSearchQuery || agentStatusFilter !== 'all';
+    if (!selectedSource && hasFilter) {
+      for (var f = 0; f < SOURCES.length; f += 1) {
+        if (agents.some(function (agent) { return agent.source === SOURCES[f] && matchesAgentFilters(agent); })) {
+          selectedSource = SOURCES[f];
+          break;
+        }
+      }
+    }
+    var allMatching = agents.filter(matchesAgentFilters);
     var summary = [selectedSource ? ('正在查看 ' + AgentCore.sourceLabel(selectedSource) + ' · 再点一次收起') : '3 个软件已收起 · 点开查看'];
+    if (hasFilter) summary.push('筛选后 ' + allMatching.length + ' 条');
     if (pinnedAgentId) summary.push('📌 已固定');
     dom.agentsSummary.textContent = summary.join(' · ');
+    dom.clearAgentFilters.hidden = !hasFilter;
+    dom.agentResultNote.hidden = !hasFilter;
+    dom.agentResultNote.textContent = hasFilter
+      ? '当前搜索 / 筛选命中 ' + allMatching.length + ' 条任务' + (agentSortMode === 'priority' ? ' · 重要优先' : (agentSortMode === 'recent' ? ' · 最近活动优先' : ' · 按标题排序'))
+      : '';
     renderSourceTabs();
 
     var scrollTop = dom.agentsList.scrollTop;
@@ -1125,18 +1188,11 @@
       return;
     }
     dom.agentsList.hidden = false;
-    var sourceAgents = agents.filter(function (agent) { return agent.source === selectedSource; }).sort(function (a, b) {
-      if (a.id === pinnedAgentId && b.id !== pinnedAgentId) return -1;
-      if (b.id === pinnedAgentId && a.id !== pinnedAgentId) return 1;
-      if (a.id === currentAgentId && b.id !== currentAgentId) return -1;
-      if (b.id === currentAgentId && a.id !== currentAgentId) return 1;
-      return (AgentCore.rankAgent(a) - AgentCore.rankAgent(b))
-        || (b.lastActivityAt - a.lastActivityAt)
-        || String(a.id).localeCompare(String(b.id));
-    });
+    var sourceAgents = allMatching.filter(function (agent) { return agent.source === selectedSource; }).sort(compareAgentCards);
     if (sourceAgents.length === 0) {
       dom.agentsList.appendChild(spanEl('agent-empty',
-        hasConnected ? '这个软件暂时没有会话记录。' : '本地桥接未连接；先双击 tools\\start-bridge.bat，再刷新页面。'));
+        hasFilter ? '没有符合搜索 / 筛选条件的任务，换个关键词或点“清除”试试。'
+          : (hasConnected ? '这个软件暂时没有会话记录。' : '本地桥接未连接；先双击 tools\\start-bridge.bat，再刷新页面。')));
       return;
     }
     var important = [];
@@ -1146,8 +1202,8 @@
       else others.push(sourceAgents[a]);
     }
     var compactVisible = important.concat(others.slice(0, 3));
-    var visible = historyExpanded ? sourceAgents.slice() : compactVisible;
-    var hiddenCount = Math.max(0, sourceAgents.length - compactVisible.length);
+    var visible = hasFilter ? sourceAgents.slice() : (historyExpanded ? sourceAgents.slice() : compactVisible);
+    var hiddenCount = hasFilter ? 0 : Math.max(0, sourceAgents.length - compactVisible.length);
     dom.historyToggle.hidden = hiddenCount <= 0;
     dom.historyToggle.textContent = historyExpanded ? '收起历史（只保留要处理的和最近 3 条）' : '展开其余 ' + hiddenCount + ' 条历史';
     dom.historyToggle.setAttribute('aria-expanded', historyExpanded ? 'true' : 'false');
@@ -1884,9 +1940,9 @@
     return node;
   }
 
-  function renderCollection() {
-    if (!dom.collectionMount || !RewardCore) return;
-    dom.collectionMount.textContent = '';
+  function renderCollectionInto(mount) {
+    if (!mount || !RewardCore) return;
+    mount.textContent = '';
     var root = elNode('div', 'collection');
     var top = elNode('div', 'collection-top');
     var totals = elNode('div');
@@ -1954,12 +2010,17 @@
       })(RewardCore.DECORATIONS[d]);
     }
     root.appendChild(decorGrid);
-    dom.collectionMount.appendChild(root);
+    mount.appendChild(root);
     if (collectionFocusId) {
-      var focusTarget = dom.collectionMount.querySelector('[data-decor-id="' + collectionFocusId + '"] button:not([disabled])');
+      var focusTarget = mount.querySelector('[data-decor-id="' + collectionFocusId + '"] button:not([disabled])');
       collectionFocusId = '';
       if (focusTarget) { try { focusTarget.focus(); } catch (_) { /* ignore */ } }
     }
+  }
+
+  function renderCollection() {
+    renderCollectionInto(dom.collectionMount);
+    renderCollectionInto(dom.collectionPageMount);
   }
 
   function openGame(kind) {
@@ -2006,13 +2067,15 @@
 
   /* ---------- bridge connection ---------- */
   function setConnection(kind) {
-    var labels = { connecting: '连接中', online: '实时', offline: '未连接', reconnecting: '重连中' };
+    var labels = { connecting: '连接中', online: '实时', demo: '演示', offline: '未连接', reconnecting: '重连中' };
     var className = kind === 'reconnecting' ? 'offline' : kind;
     dom.connBadge.className = 'conn ' + className;
     dom.connText.textContent = labels[kind] || kind;
-    dom.connBadge.title = kind === 'online'
-      ? '本机只读桥接已连接'
-      : '未连接：请先双击项目里的 tools\\start-bridge.bat，并保持窗口开着';
+    dom.connBadge.title = kind === 'demo'
+      ? '课程演示模式：使用虚构示例数据，不读取本机会话'
+      : (kind === 'online'
+        ? '本机只读桥接已连接'
+        : '未连接：请先双击项目里的 tools\\start-bridge.bat，并保持窗口开着');
   }
 
   function agentsFromPayload(payload) {
@@ -2072,6 +2135,31 @@
     updateManualUi();
   }
 
+  function receiveDemoState() {
+    if (!window.ClawdDemoData || typeof window.ClawdDemoData.build !== 'function') return;
+    var raw = window.ClawdDemoData.build(Date.now());
+    var normalized = AgentCore.normalizeAgents(raw, Date.now());
+    var demoCounts = { dsh: 0, 'claude-code': 0, codex: 0 };
+    for (var i = 0; i < normalized.length; i += 1) {
+      if (demoCounts[normalized[i].source] !== undefined) demoCounts[normalized[i].source] += 1;
+    }
+    var payload = {
+      version: 2, demo: true, agents: raw, serverTime: Date.now(),
+      readonly: {
+        claude: { enabled: true, agents: demoCounts['claude-code'], files: demoCounts['claude-code'] },
+        codex: { enabled: true, agents: demoCounts.codex, files: demoCounts.codex }
+      }
+    };
+    liveEnvelope = payload;
+    liveAgents = normalized;
+    agents = AgentCore.withReadState(liveAgents, seenResults);
+    lastAgentSnapshot = agents;
+    hasConnected = true;
+    setConnection('demo');
+    refreshAgentViews({ transitions: [] });
+    updateManualUi();
+  }
+
   function openEvents() {
     if (eventSource || typeof window.EventSource === 'undefined') return;
     try {
@@ -2121,9 +2209,10 @@
 
   /* ---------- header controls ---------- */
   function showPage(page, scrollToTop) {
-    activePage = page === 'xiaowo' ? 'xiaowo' : 'workbench';
+    activePage = (page === 'xiaowo' || page === 'collection') ? page : 'workbench';
     dom.workbenchPage.hidden = activePage !== 'workbench';
     dom.xiaowoPage.hidden = activePage !== 'xiaowo';
+    dom.collectionPage.hidden = activePage !== 'collection';
     for (var i = 0; i < dom.pageTabs.length; i += 1) {
       var tab = dom.pageTabs[i];
       var selected = tab.getAttribute('data-page-tab') === activePage;
@@ -2133,6 +2222,21 @@
     if (scrollToTop !== false) {
       try { window.scrollTo(0, 0); } catch (_) { /* ignore */ }
     }
+    if (activePage === 'collection') renderCollection();
+  }
+
+  function pageFromHash() {
+    var value = '';
+    try { value = String(window.location.hash || '').replace(/^#\/?/, ''); } catch (_) { value = ''; }
+    return (value === 'xiaowo' || value === 'collection') ? value : 'workbench';
+  }
+
+  function navigateToPage(page, scrollToTop) {
+    showPage(page, scrollToTop);
+    try {
+      var target = '#/' + activePage;
+      if (window.location.hash !== target) window.location.hash = target;
+    } catch (_) { /* file URL without history support */ }
   }
 
   function applyTheme() {
@@ -2179,6 +2283,37 @@
       var img = new Image();
       img.src = gifUrl(names[i]);
     }
+  }
+
+  function handleCollectionAction(event, mount) {
+    var target = event.target;
+    while (target && target !== mount && !(target.getAttribute && target.getAttribute('data-decor-action'))) target = target.parentNode;
+    if (!target || target === mount || !RewardCore) return;
+    var action = target.getAttribute('data-decor-action');
+    var id = target.getAttribute('data-decor-id');
+    var def = RewardCore.decoration(id);
+    var result;
+    if (action === 'unlock') result = RewardCore.unlockDecoration(reward, id, Date.now());
+    else if (action === 'equip') result = RewardCore.equipDecoration(reward, id);
+    else if (action === 'unequip') result = RewardCore.equipDecoration(reward, '');
+    else return;
+    if (!result.ok) {
+      collectionNoticeError = true;
+      if (result.reason === 'coins' && def) collectionNotice = '金币还差 ' + Math.max(0, def.cost - reward.coins) + ' 个，再去玩一局吧。';
+      else if (result.reason === 'owned') collectionNotice = '这件装饰已经拥有啦。';
+      else if (result.reason === 'locked') collectionNotice = '先解锁这件装饰，再装备。';
+      else collectionNotice = '这次操作没有成功。';
+    } else {
+      reward = result.collection;
+      saveReward();
+      renderStage();
+      collectionNoticeError = false;
+      if (action === 'unlock' && def) collectionNotice = '已解锁并装饰：' + def.emoji + ' ' + def.name;
+      else if (action === 'equip' && def) collectionNotice = '已在 Clawd 小窝里装备：' + def.emoji + ' ' + def.name;
+      else collectionNotice = '已收起小窝装饰。';
+      collectionFocusId = id || '';
+    }
+    renderCollection();
   }
 
   function bindEvents() {
@@ -2265,9 +2400,35 @@
 
     for (var p = 0; p < dom.pageTabs.length; p += 1) {
       (function (tab) {
-        tab.addEventListener('click', function () { showPage(tab.getAttribute('data-page-tab'), true); });
+        tab.addEventListener('click', function () { navigateToPage(tab.getAttribute('data-page-tab'), true); });
       })(dom.pageTabs[p]);
     }
+    window.addEventListener('hashchange', function () { showPage(pageFromHash(), true); });
+
+    dom.agentSearch.addEventListener('input', function () {
+      agentSearchQuery = String(dom.agentSearch.value || '').trim().toLowerCase();
+      historyExpanded = false;
+      renderAgentCards();
+    });
+    dom.agentStatusFilter.addEventListener('change', function () {
+      agentStatusFilter = dom.agentStatusFilter.value || 'all';
+      historyExpanded = false;
+      renderAgentCards();
+    });
+    dom.agentSort.addEventListener('change', function () {
+      agentSortMode = dom.agentSort.value || 'priority';
+      renderAgentCards();
+    });
+    dom.clearAgentFilters.addEventListener('click', function () {
+      agentSearchQuery = '';
+      agentStatusFilter = 'all';
+      agentSortMode = 'priority';
+      dom.agentSearch.value = '';
+      dom.agentStatusFilter.value = 'all';
+      dom.agentSort.value = 'priority';
+      historyExpanded = false;
+      renderAgentCards();
+    });
 
     dom.sourceTabs.addEventListener('click', function (event) {
       var target = event.target;
@@ -2326,43 +2487,17 @@
     dom.restoreBtn.addEventListener('click', restoreAutomatic);
 
     dom.gameBtn.addEventListener('click', function () { openGame('catch'); });
-    dom.collectionBtn.addEventListener('click', function () { openGame('collection'); });
+    dom.collectionBtn.addEventListener('click', function () { navigateToPage('collection', true); });
+    dom.collectionPlayBtn.addEventListener('click', function () { navigateToPage('xiaowo', true); });
+    dom.collectionWorkbenchBtn.addEventListener('click', function () { navigateToPage('workbench', true); });
     dom.gameTabs.addEventListener('click', function (event) {
       var target = event.target;
       while (target && target !== dom.gameTabs && !(target.getAttribute && target.getAttribute('data-game-tab'))) target = target.parentNode;
       if (!target || target === dom.gameTabs) return;
       switchGameTab(target.getAttribute('data-game-tab'));
     });
-    dom.collectionMount.addEventListener('click', function (event) {
-      var target = event.target;
-      while (target && target !== dom.collectionMount && !(target.getAttribute && target.getAttribute('data-decor-action'))) target = target.parentNode;
-      if (!target || target === dom.collectionMount || !RewardCore) return;
-      var action = target.getAttribute('data-decor-action');
-      var id = target.getAttribute('data-decor-id');
-      var def = RewardCore.decoration(id);
-      var result;
-      if (action === 'unlock') result = RewardCore.unlockDecoration(reward, id, Date.now());
-      else if (action === 'equip') result = RewardCore.equipDecoration(reward, id);
-      else if (action === 'unequip') result = RewardCore.equipDecoration(reward, '');
-      else return;
-      if (!result.ok) {
-        collectionNoticeError = true;
-        if (result.reason === 'coins' && def) collectionNotice = '金币还差 ' + Math.max(0, def.cost - reward.coins) + ' 个，再去玩一局吧。';
-        else if (result.reason === 'owned') collectionNotice = '这件装饰已经拥有啦。';
-        else if (result.reason === 'locked') collectionNotice = '先解锁这件装饰，再装备。';
-        else collectionNotice = '这次操作没有成功。';
-      } else {
-        reward = result.collection;
-        saveReward();
-        renderStage();
-        collectionNoticeError = false;
-        if (action === 'unlock' && def) collectionNotice = '已解锁并装饰：' + def.emoji + ' ' + def.name;
-        else if (action === 'equip' && def) collectionNotice = '已在 Clawd 小窝里装备：' + def.emoji + ' ' + def.name;
-        else collectionNotice = '已收起小窝装饰。';
-        collectionFocusId = id || '';
-      }
-      renderCollection();
-    });
+    dom.collectionMount.addEventListener('click', function (event) { handleCollectionAction(event, dom.collectionMount); });
+    dom.collectionPageMount.addEventListener('click', function (event) { handleCollectionAction(event, dom.collectionPageMount); });
     dom.gameClose.addEventListener('click', closeGame);
     dom.gameModal.addEventListener('keydown', function (event) {
       trapModalFocus(event, dom.gameModal);
@@ -2422,7 +2557,7 @@
     applyReminders();
     applyPauseDone();
     bindEvents();
-    showPage('workbench', false);
+    showPage(pageFromHash(), false);
     applyMiniVisibility();
     setTimeout(applyStickerPosition, 80);
     applyDesktopMiniUi();
@@ -2430,10 +2565,24 @@
     refreshAgentViews({});
     updateManualUi();
     updateElapsed();
-    refreshDesktopMiniStatus();
-    setInterval(refreshDesktopMiniStatus, 5000);
     setInterval(updateElapsed, 1000);
     setInterval(function () { if (agents.length > 1) renderAgentCards(); }, 30000);
+    if (demoMode) {
+      dom.body.classList.add('demo-mode');
+      dom.demoBanner.hidden = false;
+      dom.desktopMiniBtn.disabled = true;
+      dom.desktopMiniBtn.hidden = true;
+      dom.miniBtn.hidden = true;
+      dom.pauseDoneBtn.hidden = true;
+      dom.desktopMiniBtn.textContent = '🖥 桌面小窗：演示版';
+      dom.desktopMiniBtn.title = '课程演示版只展示网页功能，不启动独立桌面小窗';
+      document.title = 'Clawd 陪伴助手 · 课程演示';
+      selectedSource = 'dsh';
+      receiveDemoState();
+      return;
+    }
+    refreshDesktopMiniStatus();
+    setInterval(refreshDesktopMiniStatus, 5000);
     if (typeof window.fetch !== 'function') {
       setConnection('offline');
       updateManualUi();

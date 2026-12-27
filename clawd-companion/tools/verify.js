@@ -65,6 +65,9 @@ check(desktopMini.includes('desktop-mini.pid') && desktopMini.includes('ClawdCom
 check(/<button[^>]+id="miniBtn"[^>]*>🪟 网页小窗/.test(html) && /<button[^>]+id="desktopMiniBtn"/.test(html), '网页区分网页小窗与独立桌面小窗按钮');
 check(appSource.includes('/desktop-mini/status') && appSource.includes("'X-Clawd-Control': 'desktop-mini-v1'"), '网页通过本地桥接打开/关闭独立桌面小窗');
 check(appSource.includes("STICKER_KEY = 'clawd-companion-sticker-pos-v1'") && appSource.includes('beginStickerDrag') && appSource.includes('resetStickerPosition'), '网页 Clawd 贴纸可拖动、保存位置并归位');
+check(exists(path.join(project, 'js', 'demo-data.js')) && read(path.join(project, 'js', 'demo-data.js')).includes('ClawdDemoData') && appSource.includes('receiveDemoState') && appSource.includes("demoMode = window.CLAWD_DEMO_MODE === true"), '网页具备离线课程演示数据模式，与真实桥接分开');
+check(html.includes('id="collectionPage"') && html.includes('id="collectionNavTab"') && html.includes('id="agentSearch"') && html.includes('id="agentStatusFilter"') && html.includes('id="agentSort"'), '网页包含第三页收藏、任务搜索、状态筛选和排序控件');
+check(appSource.includes("activePage === 'collection'") && appSource.includes('renderCollectionInto(dom.collectionPageMount)') && appSource.includes('matchesAgentFilters(agent)'), '第三页收藏独立展示，搜索/筛选/排序使用真实任务数据');
 check(html.includes('id="repeatRemindBtn"') && /<option value="1">1 分钟<\/option>[\s\S]*?<option value="5" selected>5 分钟<\/option>[\s\S]*?<option value="10">10 分钟<\/option>[\s\S]*?<option value="15">15 分钟<\/option>/.test(html), '网页重复提醒开关与 1/5/10/15 分钟间隔选项存在');
 check(appSource.includes('unresolvedReminders(agents)') && appSource.includes('REPEAT_MAX_COUNT = 3') && appSource.includes('scheduleRepeatReminders') && appSource.includes('repeatMinutes: stored'), '网页只为未处理事项按间隔重响，最多 3 次并保存设置');
 const bridgeSource = read(path.join(project, 'tools', 'dsh-bridge.js'));

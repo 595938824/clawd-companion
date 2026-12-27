@@ -591,3 +591,85 @@ test('whack-core：打中地鼠得分、暂停冻结计时、30 秒只结算一�
   assert.equal(duplicate.duplicate, true);
   engine.destroy();
 });
+
+test('课程演示模式：无桥接也有示例数据，可搜索/筛选/排序并进入第三页收藏', async () => {
+  const html = read('index.html');
+  const { document, byId } = createFakeDom(html);
+  for (const [id, page] of [['workbenchTab', 'workbench'], ['xiaowoNavTab', 'xiaowo'], ['collectionNavTab', 'collection']]) {
+    const tab = byId.get(id);
+    tab.setAttribute('data-page-tab', page);
+    byId.get('pageNav').appendChild(tab);
+  }
+  const clock = createClock();
+  const ls = storage({
+    'clawd-companion-seen-results-v1': '{}',
+    'clawd-companion-seen-results-ready-v1': '1',
+    'clawd-companion-rewards-v1': JSON.stringify({ coins: 80, gamesPlayed: 1, unlocked: { coffee: 1 }, equipped: 'coffee' })
+  });
+  let fetchCalls = 0;
+  const sandbox = {
+    console, document, localStorage: ls, location: { protocol: 'file:', search: '?demo=1', port: '', origin: 'null', hash: '' },
+    URLSearchParams, AbortController, innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {}, scrollTo() {},
+    matchMedia() { return { matches: false }; }, Image: function Image() { this.src = ''; },
+    fetch() { fetchCalls += 1; return Promise.reject(new Error('demo must stay offline')); },
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
+    requestAnimationFrame: (fn) => clock.setTimeout(() => fn(Date.now()), 16), cancelAnimationFrame: clock.clearTimeout,
+    Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Map, Set, Promise
+  };
+  sandbox.window = sandbox;
+  const context = vm.createContext(sandbox);
+  for (const file of ['agent-core.js', 'reward-core.js', 'memory-core.js', 'whack-core.js', 'game-core.js', 'demo-data.js', 'app.js']) vm.runInContext(read('js', file), context, { filename: file });
+  await flush();
+  const cards = () => byId.get('agentsList').querySelectorAll('.agent-card');
+  const tab = (source) => byId.get('sourceTabs').children.find((b) => b.getAttribute('data-source-tab') === source);
+  assert.equal(fetchCalls, 0, 'demo mode must not call the bridge');
+  assert.equal(byId.get('demoBanner').hidden, false);
+  assert.match(byId.get('connText').textContent, /演示/);
+  assert.equal(byId.get('desktopMiniBtn').disabled, true);
+  assert.equal(byId.get('sourceTabs').children.length, 3);
+  assert.match(tab('dsh').textContent, /✋ 1/);
+  assert.match(tab('claude-code').textContent, /● 1/);
+  assert.match(tab('codex').textContent, /● 1/);
+  assert.equal(cards().length, 5, 'course demo opens DSH by default so reviewers see tasks immediately');
+  assert.match(byId.get('agentsSummary').textContent, /正在查看 DSH/);
+  assert.equal(byId.get('agentSearch').value, '');
+  assert.equal(byId.get('clearAgentFilters').hidden, true);
+
+  byId.get('agentSearch').value = '截图';
+  fire(byId.get('agentSearch'), 'input');
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /生成演示页面截图/);
+  assert.match(byId.get('agentResultNote').textContent, /命中 1 条/);
+  assert.equal(byId.get('clearAgentFilters').hidden, false);
+  click(byId.get('clearAgentFilters'));
+  assert.equal(cards().length, 5);
+  assert.equal(byId.get('agentSearch').value, '');
+
+  byId.get('agentStatusFilter').value = 'done';
+  fire(byId.get('agentStatusFilter'), 'change');
+  assert.equal(cards().length, 1);
+  assert.match(cards()[0].textContent, /汇总本周功能测试/);
+  byId.get('agentStatusFilter').value = 'all';
+  fire(byId.get('agentStatusFilter'), 'change');
+  assert.equal(cards().length, 5);
+
+  assert.match(cards()[0].textContent, /整理课程设计说明书/, 'priority sorting starts with pending approval');
+  byId.get('agentSort').value = 'recent';
+  fire(byId.get('agentSort'), 'change');
+  assert.match(cards()[0].textContent, /生成演示页面截图/, 'recent sorting puts the newest activity first');
+  byId.get('agentSort').value = 'priority';
+  fire(byId.get('agentSort'), 'change');
+
+  click(byId.get('collectionNavTab'));
+  assert.equal(byId.get('collectionPage').hidden, false);
+  assert.equal(byId.get('workbenchPage').hidden, true);
+  assert.ok(byId.get('collectionPageMount').querySelector('.collection'));
+  assert.match(byId.get('collectionPageMount').textContent, /小窝金币/);
+  assert.equal(sandbox.location.hash, '#/collection');
+  click(byId.get('collectionPlayBtn'));
+  assert.equal(byId.get('xiaowoPage').hidden, false);
+  assert.equal(byId.get('collectionPage').hidden, true);
+  click(byId.get('collectionBtn'));
+  assert.equal(byId.get('collectionPage').hidden, false, '小窝里的收藏按钮进入独立收藏页');
+  assert.equal(byId.get('gameModal').hidden, true, '不再用弹窗冒充第三页');
+});

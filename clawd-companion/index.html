@@ -36,9 +36,12 @@
       </div>
     </header>
 
+    <div class="demo-banner" id="demoBanner" hidden>🧪 课程演示版 · 下面全部是虚构示例数据，不会读取你的本机会话</div>
+
     <nav class="page-nav" id="pageNav" aria-label="页面切换">
       <button type="button" class="page-tab selected" id="workbenchTab" data-page-tab="workbench" aria-pressed="true">🖥 工作台</button>
       <button type="button" class="page-tab" id="xiaowoNavTab" data-page-tab="xiaowo" aria-pressed="false">🏠 Clawd 小窝</button>
+      <button type="button" class="page-tab" id="collectionNavTab" data-page-tab="collection" aria-pressed="false">🎒 我的收藏</button>
     </nav>
 
     <section class="stage" id="stage" aria-label="Clawd 的工作房间">
@@ -108,6 +111,32 @@
         </div>
         <button type="button" class="mini-btn agents-follow" id="followAutoBtn" aria-pressed="true" title="取消固定，按重要程度自动跟随 Agent">🧭 自动跟随</button>
       </div>
+      <div class="agent-tools" aria-label="搜索、筛选和排序任务">
+        <label class="agent-search">
+          <span aria-hidden="true">🔎</span>
+          <input type="search" id="agentSearch" placeholder="搜索任务、项目或工具…" aria-label="搜索任务" autocomplete="off">
+        </label>
+        <label class="agent-select-label">状态
+          <select id="agentStatusFilter" aria-label="按状态筛选任务">
+            <option value="all">全部状态</option>
+            <option value="approval">✋ 等你确认</option>
+            <option value="working">🛠 工作中</option>
+            <option value="error">⚠️ 出错</option>
+            <option value="done">✅ 已完成</option>
+            <option value="unread">● 有未读</option>
+            <option value="idle">🌙 待机</option>
+          </select>
+        </label>
+        <label class="agent-select-label">排序
+          <select id="agentSort" aria-label="任务排序方式">
+            <option value="priority">重要优先</option>
+            <option value="recent">最近活动</option>
+            <option value="title">标题 A→Z</option>
+          </select>
+        </label>
+        <button type="button" class="mini-btn ghost" id="clearAgentFilters" hidden>清除</button>
+      </div>
+      <p class="agent-result-note" id="agentResultNote" role="status" hidden></p>
       <div class="source-tabs" id="sourceTabs" role="group" aria-label="按软件展开或收起 Agent"></div>
       <p class="agents-hint">点开一个软件，才显示它的项目和任务；再点一次收起。其他软件的审批和未读提醒会留在入口上。</p>
       <div class="agents-list" id="agentsList"></div>
@@ -149,6 +178,20 @@
       </div>
       <div class="custom-buttons" id="customButtons"></div>
     </section>
+    </div>
+
+    <div class="page-section" id="collectionPage" data-page="collection" hidden>
+      <div class="xiaowo-intro">
+        <h2>🎒 我的收藏</h2>
+        <p>这里收藏的是小游戏赚来的金币、徽章和 Clawd 小窝装饰；它们只属于本机娱乐，不代表 Agent 绩效。</p>
+      </div>
+      <section class="card collection-page-card">
+        <div class="collection-page-actions">
+          <button type="button" class="mini-btn primary" id="collectionPlayBtn">🎮 去小窝玩游戏</button>
+          <button type="button" class="mini-btn ghost" id="collectionWorkbenchBtn">← 回工作台</button>
+        </div>
+        <div class="collection-mount collection-page-mount" id="collectionPageMount"></div>
+      </section>
     </div>
 
     <div class="modal-backdrop" id="gameModal" hidden>
@@ -259,6 +302,7 @@
   <script src="js/memory-core.js"></script>
   <script src="js/whack-core.js"></script>
   <script src="js/game-core.js"></script>
+  <script src="js/demo-data.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
